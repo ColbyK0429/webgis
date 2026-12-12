@@ -20,6 +20,11 @@
       height: 600px;
       border: 1px solid #ccc;
     }
+
+    #status {
+      margin: 10px 0;
+      color: #333;
+    }
   </style>
 </head>
 
@@ -27,44 +32,37 @@
   <h1>Lab 6: Server-side Web GIS</h1>
   <p>Name: Colby Kimball</p>
   <p>Map displaying vector layers published through GeoServer.</p>
-
+  <p id="status">Loading GeoServer layers...</p>
   <div id="map"></div>
 
   <script>
-    const geoserver = 'http://77.113.194.119:8080/geoserver/santee/wms';
+    const geoserver =
+      'http://77.113.194.119:8080/geoserver/santee/wms';
 
-    const roads = new ol.layer.Image({
-      source: new ol.source.ImageWMS({
-        url: geoserver,
-        params: {
-          'LAYERS': 'santee:sef_roads',
-          'TILED': true
-        },
-        ratio: 1
-      })
-    });
+    function makeLayer(name) {
+      const layer = new ol.layer.Tile({
+        source: new ol.source.TileWMS({
+          url: geoserver,
+          params: {
+            'LAYERS': name,
+            'TILED': true
+          },
+          serverType: 'geoserver',
+          crossOrigin: 'anonymous'
+        })
+      });
 
-    const streams = new ol.layer.Image({
-      source: new ol.source.ImageWMS({
-        url: geoserver,
-        params: {
-          'LAYERS': 'santee:sef_streams',
-          'TILED': true
-        },
-        ratio: 1
-      })
-    });
+      layer.getSource().on('tileloaderror', function () {
+        document.getElementById('status').textContent =
+          'A GeoServer tile failed to load. Check the browser console for details.';
+      });
 
-    const bridges = new ol.layer.Image({
-      source: new ol.source.ImageWMS({
-        url: geoserver,
-        params: {
-          'LAYERS': 'santee:sef_bridges',
-          'TILED': true
-        },
-        ratio: 1
-      })
-    });
+      return layer;
+    }
+
+    const roads = makeLayer('santee:sef_roads');
+    const streams = makeLayer('santee:sef_streams');
+    const bridges = makeLayer('santee:sef_bridges');
 
     const map = new ol.Map({
       target: 'map',
@@ -77,10 +75,13 @@
         bridges
       ],
       view: new ol.View({
-        center: ol.proj.fromLonLat([-80.5, 33.7]),
-        zoom: 10
+        center: ol.proj.fromLonLat([-80.48, 33.67]),
+        zoom: 12
       })
     });
+
+    document.getElementById('status').textContent =
+      'Map initialized. Checking whether GeoServer tiles load.';
   </script>
 </body>
 </html>
