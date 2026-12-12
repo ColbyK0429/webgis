@@ -22,7 +22,7 @@
     }
 
     #status {
-      margin: 10px 0;
+      margin-top: 10px;
       color: #333;
     }
   </style>
@@ -32,37 +32,48 @@
   <h1>Lab 6: Server-side Web GIS</h1>
   <p>Name: Colby Kimball</p>
   <p>Map displaying vector layers published through GeoServer.</p>
-  <p id="status">Loading GeoServer layers...</p>
+
   <div id="map"></div>
+  <p id="status">Loading GeoServer layers...</p>
 
   <script>
     const geoserver =
       'http://77.113.194.119:8080/geoserver/santee/wms';
 
-    function makeLayer(name) {
+    function createWMSLayer(layerName, label) {
       const layer = new ol.layer.Tile({
         source: new ol.source.TileWMS({
           url: geoserver,
           params: {
-            'LAYERS': name,
-            'TILED': true
+            'LAYERS': layerName,
+            'TILED': true,
+            'FORMAT': 'image/png',
+            'TRANSPARENT': true
           },
           serverType: 'geoserver',
           crossOrigin: 'anonymous'
-        })
+        }),
+        visible: true
       });
 
-      layer.getSource().on('tileloaderror', function () {
-        document.getElementById('status').textContent =
-          'A GeoServer tile failed to load. Check the browser console for details.';
-      });
-
+      layer.set('label', label);
       return layer;
     }
 
-    const roads = makeLayer('santee:sef_roads');
-    const streams = makeLayer('santee:sef_streams');
-    const bridges = makeLayer('santee:sef_bridges');
+    const roads = createWMSLayer(
+      'santee:sef_roads',
+      'Roads'
+    );
+
+    const streams = createWMSLayer(
+      'santee:sef_streams',
+      'Streams'
+    );
+
+    const bridges = createWMSLayer(
+      'santee:sef_bridges',
+      'Bridges'
+    );
 
     const map = new ol.Map({
       target: 'map',
@@ -75,13 +86,31 @@
         bridges
       ],
       view: new ol.View({
-        center: ol.proj.fromLonLat([-80.48, 33.67]),
-        zoom: 12
+        projection: 'EPSG:3857',
+        center: ol.proj.fromLonLat([-80.5, 33.7]),
+        zoom: 11
       })
     });
 
-    document.getElementById('status').textContent =
-      'Map initialized. Checking whether GeoServer tiles load.';
+    const status = document.getElementById('status');
+    const layerErrors = new Set();
+
+    [roads, streams, bridges].forEach(layer => {
+      layer.getSource().on('tileloaderror', () => {
+        layerErrors.add(layer.get('label'));
+        status.textContent =
+          'Layer loading error: ' +
+          Array.from(layerErrors).join(', ') +
+          '. Check the GeoServer connection and browser console.';
+      });
+    });
+
+    map.on('rendercomplete', () => {
+      if (layerErrors.size === 0) {
+        status.textContent =
+          'Map loaded. Roads, streams, and bridges are enabled.';
+      }
+    });
   </script>
 </body>
 </html>
